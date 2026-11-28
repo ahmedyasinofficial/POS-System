@@ -1,0 +1,8 @@
+Pets' Life Care POS System v4.0
+Developed by Ahmed Yasin
+
+This software is proprietary. All rights reserved.
+Unauthorized copying, distribution, or modification is prohibited.
+
+By installing this software, you agree to use it solely for
+managing Pets' Life Care store operations.

@@ -1,0 +1,59 @@
+═══════════════════════════════════════════════════════
+  PETS' LIFE CARE POS — UPDATE SYSTEM GUIDE
+  Developed by Ahmed Yasin | ahmedyasin.official4@gmail.com
+═══════════════════════════════════════════════════════
+
+HOW THE AUTO-UPDATE SYSTEM WORKS
+──────────────────────────────────
+The app checks a hosted version.json file on startup.
+If a newer version is found, a green banner appears at
+the top of the screen with a "View Update" button.
+
+TO PUSH AN UPDATE TO ALL USERS:
+────────────────────────────────
+1. Build the new installer (run: npm run build-win or build-mac)
+
+2. Host the new installer somewhere (GitHub Releases,
+   Google Drive, Dropbox, your own server)
+
+3. Edit the version.json file in this folder:
+   - Change "version" to the new version number
+   - Update "changelog" with what changed
+   - Put the installer download link in "downloadUrl"
+   - Set "summary" to a short description
+
+4. Upload/host the version.json file at this URL:
+   https://raw.githubusercontent.com/ahmedyasin-dev/plc-pos-updates/main/version.json
+
+   (Or any public URL — Google Drive direct link, etc.)
+
+5. Update the UPDATE_CHECK_URL in app/index.html to
+   point to wherever you host your version.json
+
+WHEN USERS OPEN THE APP:
+─────────────────────────
+- App checks the URL silently after 4 seconds
+- If new version found → green banner appears
+- User clicks "View Update" → sees changelog
+- User clicks "Download Update" → opens download link
+- User runs the installer → app updates
+- All data (inventory, sales, settings) is preserved
+
+DATA IS ALWAYS SAFE:
+─────────────────────
+All data is stored in localStorage (browser storage).
+The installer only replaces app files — NOT user data.
+No reinstall means no data loss.
+
+VERSION.JSON FORMAT:
+─────────────────────
+{
+  "version": "4.2.0",
+  "summary": "Short one-line description",
+  "changelog": "• Feature 1\n• Fix 1\n• Improvement 1",
+  "downloadUrl": "https://link-to-your-installer.exe",
+  "mandatory": false,
+  "releaseDate": "2025-06-01"
+}
+
+═══════════════════════════════════════════════════════

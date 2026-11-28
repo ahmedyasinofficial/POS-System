@@ -1,0 +1,78 @@
+╔══════════════════════════════════════════════════════════════════╗
+║         PETS' LIFE CARE POS — Desktop Build Guide               ║
+║                  Developed by Ahmed Yasin                        ║
+╚══════════════════════════════════════════════════════════════════╝
+
+WHAT IS THIS?
+─────────────
+This is the desktop application package for Pets' Life Care POS.
+It uses Electron — the same technology used by VS Code, Slack, and
+Notion — to wrap the POS system into a standalone desktop app.
+
+REQUIREMENTS BEFORE BUILDING
+─────────────────────────────
+You need to install these ONCE on your PC (all free):
+
+1. Node.js (includes npm) — https://nodejs.org
+   → Download the "LTS" version and install it normally.
+
+2. That's it. Nothing else.
+
+HOW TO BUILD THE INSTALLER (Windows)
+─────────────────────────────────────
+Step 1: Open this folder in Command Prompt or PowerShell.
+        (Right-click inside the folder → "Open in Terminal" or
+         search "cmd" in Start Menu, then cd to this folder)
+
+Step 2: Run this command:
+        npm install
+
+Step 3: Run this command:
+        npm run build-win
+
+Step 4: Wait 2–5 minutes. When done, open the "dist" folder.
+        You will find:
+        → "Pets Life Care POS Setup 4.0.0.exe"  ← This is the installer!
+
+Step 5: Run the .exe to install the software on any Windows PC.
+
+AFTER INSTALLATION
+──────────────────
+• The app appears in your Start Menu as "Pets Life Care POS"
+• A desktop shortcut is created automatically
+• Double-click to launch — no browser needed
+• All data is stored locally (same as before)
+• To uninstall: Control Panel → Programs → Uninstall
+
+FOR MAC USERS
+─────────────
+Run: npm run build-mac
+Output will be a .dmg file in the "dist" folder.
+
+FOR LINUX USERS
+───────────────
+Run: npm run build-linux
+Output will be an .AppImage file in the "dist" folder.
+
+TEST WITHOUT BUILDING (Quick Preview)
+──────────────────────────────────────
+To see the app running before making the installer:
+→ npm install
+→ npm start
+
+TROUBLESHOOTING
+───────────────
+Q: "npm is not recognized as a command"
+A: Install Node.js from nodejs.org first, then restart Command Prompt.
+
+Q: Build fails or takes very long
+A: Make sure you have a stable internet connection during "npm install"
+   as it needs to download Electron (~100MB, one time only).
+
+Q: App opens but fonts look different
+A: The app loads fonts from Google Fonts on first run.
+   After that it works fully offline.
+
+─────────────────────────────────────────────────────────────────
+Developed by Ahmed Yasin | Pets' Life Care POS System v4.0
+─────────────────────────────────────────────────────────────────

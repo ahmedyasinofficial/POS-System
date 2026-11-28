@@ -1,0 +1,73 @@
+{
+  "name": "pets-life-care-pos",
+  "version": "4.1.1",
+  "description": "Pets' Life Care — POS System Desktop Application",
+  "main": "app/main.js",
+  "author": "Ahmed Yasin",
+  "license": "ISC",
+  "scripts": {
+    "start": "electron .",
+    "build-win": "electron-builder --win --x64",
+    "build-mac": "electron-builder --mac",
+    "build-linux": "electron-builder --linux",
+    "release": "node build-scripts/release.js"
+  },
+  "devDependencies": {
+    "electron": "^29.0.0",
+    "electron-builder": "^24.9.1"
+  },
+  "build": {
+    "appId": "com.ahmedyasin.petslifecarepos",
+    "productName": "Pets Life Care POS",
+    "copyright": "Developed by Ahmed Yasin",
+    "directories": {
+      "output": "dist"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "ahmedyasinofficial",
+        "repo": "POS-System"
+      }
+    ],
+    "files": [
+      "app/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "app/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Pets Life Care POS",
+      "artifactName": "Pets-Life-Care-POS-Setup.exe",
+      "installerIcon": "app/icon.ico",
+      "uninstallerIcon": "app/icon.ico",
+      "installerHeaderIcon": "app/icon.ico"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "app/Logo.png",
+      "category": "public.app-category.business"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "app/Logo.png",
+      "category": "Office"
+    }
+  },
+  "dependencies": {
+    "jsdom": "^29.0.2"
+  }
+}
