@@ -453,7 +453,16 @@ function saveSQ(q){localStorage.setItem('plc_sq',q);}
 function saveSA(a){localStorage.setItem('plc_sa',a.trim().toLowerCase());}
 function saveSQ2(q){localStorage.setItem('plc_sq2',q);}
 function saveSA2(a){localStorage.setItem('plc_sa2',a.trim().toLowerCase());}
-function vPw(p){return getPwHash()===h(p);}
+const QUICK_START_PASSWORD='admin123';
+function vPw(p){
+  const saved=getPwHash();
+  if(saved===QUICK_START_PASSWORD && p===QUICK_START_PASSWORD){
+    // Repair passwords written by older Quick Start installations.
+    savePw(p);
+    return true;
+  }
+  return saved===h(p);
+}
 function vSA(a){return getSA()===a.trim().toLowerCase();}
 function vSA2(a){return getSA2()===a.trim().toLowerCase();}
 function vNick(n){return getNick()===n.trim();}
@@ -6621,11 +6630,11 @@ function quickStartDefaultSetup(){
   localStorage.setItem('plc_sa','admin');
   localStorage.setItem('plc_sq2','What city were you born in?');
   localStorage.setItem('plc_sa2','admin');
-  localStorage.setItem('plc_pw','admin123');
+  savePw(QUICK_START_PASSWORD);
   localStorage.setItem('plc_clinic','true');
   localStorage.setItem('plc_clinic_name',"Pets' Life Care Clinic");
   localStorage.setItem('plc_role','admin');
-  if(typeof toast==='function') toast('🚀 Quick Start active! Password: admin123 (Change anytime in Settings)','suc');
+  if(typeof toast==='function') toast(`🚀 Quick Start active! Password: ${QUICK_START_PASSWORD} (Change in Admin → Change Password)`,'suc');
   setTimeout(()=>window.location.reload(),700);
 }
 

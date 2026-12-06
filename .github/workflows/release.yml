@@ -7,7 +7,9 @@ on:
     paths:
       - 'app/**'
       - 'package.json'
+      - 'package-lock.json'
       - 'version.json'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
 
 permissions:
@@ -37,7 +39,7 @@ jobs:
           echo "version=$v" >> $env:GITHUB_OUTPUT
 
       - name: Build Windows 1-Click Installer
-        run: npm run build-win
+        run: npm run build-win -- --publish never
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -45,6 +47,7 @@ jobs:
           tag_name: v${{ steps.ver.outputs.version }}
           name: Pets Life Care POS v${{ steps.ver.outputs.version }}
           body_path: version.json
+          fail_on_unmatched_files: true
           files: |
             dist/Pets-Life-Care-POS-Setup.exe
             dist/latest.yml
