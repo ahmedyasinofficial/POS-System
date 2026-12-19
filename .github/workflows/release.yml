@@ -8,8 +8,9 @@ on:
       - 'app/**'
       - 'package.json'
       - 'package-lock.json'
-      - 'version.json'
       - '.github/workflows/release.yml'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -31,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Test inventory and update logic
+        run: npm test
+
       - name: Read app version
         id: ver
         shell: pwsh
@@ -38,18 +42,118 @@ jobs:
           $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
           echo "version=$v" >> $env:GITHUB_OUTPUT
 
-      - name: Build Windows 1-Click Installer
-        run: npm run build-win -- --publish never
+      - name: Build Windows installer
+        shell: pwsh
+        env:
+          CSC_LINK: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.WINDOWS_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.WINDOWS_CSC_KEY_PASSWORD || '' }}
+          WINDOWS_PUBLISHER_NAME: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.WINDOWS_PUBLISHER_NAME || '' }}
+        run: |
+          $configured = $env:CSC_LINK -or $env:CSC_KEY_PASSWORD -or $env:WINDOWS_PUBLISHER_NAME
+          if ($configured -and -not ($env:CSC_LINK -and $env:CSC_KEY_PASSWORD -and $env:WINDOWS_PUBLISHER_NAME)) {
+            throw "Configure all Windows signing values or leave them all unset for a manual-only installer."
+          }
+          if ($configured) {
+            npm run build-win -- --publish never "--config.win.publisherName=$env:WINDOWS_PUBLISHER_NAME" --config.forceCodeSigning=true
+          } else {
+            # Empty variables are visible to electron-builder on some PowerShell versions.
+            Remove-Item Env:CSC_LINK, Env:CSC_KEY_PASSWORD, Env:WIN_CSC_LINK, Env:WIN_CSC_KEY_PASSWORD -ErrorAction SilentlyContinue
+            npm run build-win -- --publish never
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($configured) {
+            $signature = Get-AuthenticodeSignature 'dist/Pets-Life-Care-POS-Setup.exe'
+            if ($signature.Status -ne 'Valid') { throw "The built installer did not pass Authenticode verification." }
+          }
+
+      - name: Verify the installer on a clean Windows runner
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'PetsLifeCareInstallerSmoke'
+          $installer = (Resolve-Path 'dist/Pets-Life-Care-POS-Setup.exe').Path
+          $result = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$dir") -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Installer exited with code $($result.ExitCode)" }
+          $exe = Join-Path $dir 'Pets Life Care POS.exe'
+          if (-not (Test-Path $exe -PathType Leaf)) { throw "The installer did not put the app in the test folder" }
+          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $actual = (Get-Item $exe).VersionInfo.ProductVersion
+          if (($actual -ne $expected) -and ($actual -ne "${expected}.0")) { throw "Installed version $actual does not match $expected" }
+          $app = Start-Process -FilePath $exe -ArgumentList "--user-data-dir=$dir-test-profile" -PassThru
+          try {
+            Start-Sleep -Seconds 6
+            $app.Refresh()
+            if ($app.HasExited) { throw "The installed app exited during startup: $($app.ExitCode)" }
+          } finally {
+            if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+          }
+
+      - name: Upload installer for review
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Windows-review-installer
+          path: dist/Pets-Life-Care-POS-Setup.exe
+          if-no-files-found: error
 
       - name: Publish GitHub Release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           name: Pets Life Care POS v${{ steps.ver.outputs.version }}
-          body_path: version.json
+          body: 'Windows installer for Pets Life Care POS v${{ steps.ver.outputs.version }}.'
           fail_on_unmatched_files: true
           files: |
             dist/Pets-Life-Care-POS-Setup.exe
             dist/latest.yml
+            dist/Pets-Life-Care-POS-Setup.exe.blockmap
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  review-macos-arm64:
+    name: Build Mac test installer (Apple silicon)
+    if: github.event_name == 'pull_request'
+    runs-on: macos-15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build separate Mac review app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const {build} = require('./package.json');
+          const reviewName = 'Pets Life Care POS Review';
+          fs.writeFileSync('electron-builder.review.json', JSON.stringify({
+            ...build,
+            appId: 'com.ahmedyasin.petslifecarepos.review',
+            productName: reviewName,
+            extraMetadata: {name:'pets-life-care-pos-review',productName:reviewName},
+            directories: {output:'dist-mac-review'},
+            mac: {target:'dmg',category:'public.app-category.business',identity:null}
+          }));
+          NODE
+          npx --no-install electron-builder --config electron-builder.review.json --mac --arm64 --publish never
+      - name: Verify review app name, bundle ID, and architecture
+        run: |
+          set -eu
+          APP="$(find dist-mac-review -maxdepth 3 -name 'Pets Life Care POS Review.app' -print -quit)"
+          test -n "$APP"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Contents/Info.plist")" = 'com.ahmedyasin.petslifecarepos.review'
+          EXEC="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Contents/Info.plist")"
+          lipo "$APP/Contents/MacOS/$EXEC" -verify_arch arm64
+          hdiutil verify "$(find dist-mac-review -maxdepth 1 -name '*.dmg' -print -quit)"
+      - name: Upload Mac review DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mac-review-installer-arm64
+          path: dist-mac-review/*.dmg
+          if-no-files-found: error

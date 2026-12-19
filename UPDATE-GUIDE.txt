@@ -57,3 +57,26 @@ VERSION.JSON FORMAT:
 }
 
 ═══════════════════════════════════════════════════════
+
+Weight stock and signed Windows updates
+---------------------------------------
+In Admin → Add / Restock → Add New Product, select Loose stock by weight
+(kg). Restock that product in kg or g. Make Packs takes weight per pack (g or kg) and a
+whole pack count, shows loose weight beforehand, and adds a separate
+checkout item for that size. Set a price for each new pack size.
+Removing a product does not erase old receipts. Delete linked pack
+products before deleting their bulk parent.
+
+Existing versions can use the old Download Update link, then run the
+Windows installer once manually. Use the same application ID and install
+over the existing copy; back up data from the app before upgrading.
+
+Signed Windows installations can download subsequent signed releases
+inside the app and restart to install them. Set the GitHub repository
+secrets WINDOWS_CSC_LINK and WINDOWS_CSC_KEY_PASSWORD and the repository
+variable WINDOWS_PUBLISHER_NAME to the signing certificate's publisher.
+With those settings absent, the installer remains manual-only. The
+updater is disabled in unsigned Windows builds and outside Windows.
+Before announcing a release, verify tagged assets and perform a Windows
+upgrade test with a backup fixture: old installer → new installer →
+next signed test version, retaining inventory and sales at each step.
