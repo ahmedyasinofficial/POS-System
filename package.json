@@ -1,6 +1,6 @@
 {
   "name": "pets-life-care-pos",
-  "version": "4.1.1",
+  "version": "4.2.0",
   "description": "Pets' Life Care — POS System Desktop Application",
   "main": "app/main.js",
   "author": "Ahmed Yasin",
@@ -10,11 +10,13 @@
     "build-win": "electron-builder --win --x64",
     "build-mac": "electron-builder --mac",
     "build-linux": "electron-builder --linux",
-    "release": "node build-scripts/release.js"
+    "release": "node build-scripts/release.js",
+    "test": "node --test test/*.test.cjs"
   },
   "devDependencies": {
     "electron": "^29.0.0",
-    "electron-builder": "^24.9.1"
+    "electron-builder": "^24.9.1",
+    "jsdom": "^26.1.0"
   },
   "build": {
     "appId": "com.ahmedyasin.petslifecarepos",
@@ -68,6 +70,7 @@
     }
   },
   "dependencies": {
-    "jsdom": "^29.0.2"
+    "electron-updater": "^6.8.11",
+    "js-yaml": "^4.3.3"
   }
 }

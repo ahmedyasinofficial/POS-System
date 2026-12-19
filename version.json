@@ -1,8 +1,8 @@
 {
-  "version": "4.1.1",
-  "summary": "Release v4.1.1 — Improvements and updates",
-  "changelog": "• Release v4.1.1 — Improvements and updates",
+  "version": "4.2.0",
+  "summary": "Weight-based restocking and easier product management",
+  "changelog": "Add loose stock in kilograms, make packs by grams, and edit or delete products in admin restocking.",
   "downloadUrl": "https://github.com/ahmedyasinofficial/POS-System/releases/latest/download/Pets-Life-Care-POS-Setup.exe",
   "mandatory": false,
-  "releaseDate": "2026-11-28"
+  "releaseDate": "2026-12-19"
 }

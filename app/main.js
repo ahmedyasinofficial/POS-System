@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, shell, nativeTheme } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain } = require('electron');
 const path = require('path');
 
 // Hardware Acceleration & Performance Flags
@@ -7,6 +7,7 @@ app.commandLine.appendSwitch('enable-zero-copy');
 
 // Keep a global reference to prevent garbage collection
 let mainWindow;
+let inAppUpdates=false;
 
 function createWindow() {
   // Set app icon
@@ -23,6 +24,7 @@ function createWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      ...(inAppUpdates?{preload:path.join(__dirname,'update-preload.js')}:{}),
       webSecurity: false, // Allow local file access for localStorage
       spellcheck: false,  // Disable spellcheck red underlines in POS fields
       backgroundThrottling: false, // Prevent lag when window loses focus
@@ -101,7 +103,10 @@ function createWindow() {
   });
 }
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  inAppUpdates=!!require('./update-service').createUpdateService({app,ipcMain,dialog,getWindow:()=>mainWindow});
+  createWindow();
+});
 
 app.on('window-all-closed', () => {
   app.quit();

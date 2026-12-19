@@ -478,7 +478,7 @@ let currentSettingsTab='profile'; // settings sub-tab
 // ── LICENSE / DEVELOPER SECURITY ─────────────────────────────────────────────
 // License key format: PLC-XXXXX-XXXXX-XXXXX (validated by checksum algorithm)
 // Developer generates keys using the secret seed below
-const APP_VERSION='4.1.1'; // Current app version — increment on each release
+const APP_VERSION='4.2.0'; // Current app version — increment on each release
 // Update check URL — hosted JSON file the developer controls
 // Format: {"version":"4.2.0","changelog":"Bug fixes...","downloadUrl":"https://..."}
 // Replace this URL with your actual hosted file (GitHub raw, Google Drive, etc.)
@@ -1240,7 +1240,7 @@ function renderDashboard(c){
   const prevMonthRev=prevMonthSales.reduce((s,x)=>s+(x.total-(x.refundAmount||0)),0);
   const monthChange=prevMonthRev>0?Math.round(((monthRev-prevMonthRev)/prevMonthRev)*100):monthRev>0?100:0;
   const lowThreshold=parseInt(localStorage.getItem('plc_pref_stock_min')||'10');
-  const lowStock=products.filter(p=>p.stock<999&&p.stock<=(p.lowThreshold||lowThreshold));
+  const lowStock=products.filter(p=>!isUnlimitedStock(p)&&p.stock<=(p.lowThreshold||lowThreshold));
   const duesData=sales.filter(s=>(s.dueAmount||0)>0&&s.dueStatus!=='paid');
   const totalDues=duesData.reduce((s,x)=>{const paid=(x.duePayments||[]).reduce((a,p)=>a+p.amount,0);return s+Math.max(0,x.dueAmount-paid);},0);
   const profile=getActiveProfile()||{name:getNick()||'Doctor',avatar:''};
@@ -1943,7 +1943,7 @@ function closeNotifOnClickOutside(e){
 function updateNotifCenter(){
   const {products}=loadData();
   const lowThreshold=parseInt(localStorage.getItem('plc_pref_stock_min')||'10');
-  const lowStock=products.filter(p=>p.stock<999&&p.stock<=(p.lowThreshold||lowThreshold));
+  const lowStock=products.filter(p=>!isUnlimitedStock(p)&&p.stock<=(p.lowThreshold||lowThreshold));
   const allPets=loadPets();
   const now=new Date();
   let vaccAlerts=0;
@@ -1977,7 +1977,7 @@ function updateNotifCenter(){
 function buildNotifDropdown(){
   const {products,sales}=loadData();
   const lowThreshold=parseInt(localStorage.getItem('plc_pref_stock_min')||'10');
-  const lowStock=products.filter(p=>p.stock<999&&p.stock<=(p.lowThreshold||lowThreshold));
+  const lowStock=products.filter(p=>!isUnlimitedStock(p)&&p.stock<=(p.lowThreshold||lowThreshold));
   const allPets=loadPets();
   const now=new Date();
   const vaccAlerts=[];
@@ -2093,7 +2093,7 @@ function renderStats(c) {
   });
 
   const lowThreshold = parseInt(localStorage.getItem('plc_pref_stock_min') || '10');
-  const lowStockCount = products.filter(p => p.stock < 999 && p.stock <= (p.lowThreshold || lowThreshold)).length;
+  const lowStockCount = products.filter(p => !isUnlimitedStock(p) && p.stock <= (p.lowThreshold || lowThreshold)).length;
   const avgSale = totalTrans > 0 ? Math.round(totalRev / totalTrans) : 0;
 
   if(localStorage.getItem('plc_pref_show_stats') === 'false'){
@@ -3256,7 +3256,7 @@ function updateStockBadge(){
   const{products:p}=loadData();
   const lowThreshold = parseInt(localStorage.getItem('plc_pref_stock_min') || '10');
   const inf=['service','grooming','lab','surgery'];
-  const low=p.filter(pr=>pr.stock>0 && pr.stock<999 && pr.stock<=(pr.lowThreshold || lowThreshold)).length;
+  const low=p.filter(pr=>pr.stock>0 && !isUnlimitedStock(pr) && pr.stock<=(pr.lowThreshold || lowThreshold)).length;
   const out=p.filter(pr=>pr.stock===0&&!inf.includes(pr.category)).length;
   const total=low+out;
   const el=document.getElementById('stock-alert-btn');
@@ -3280,7 +3280,7 @@ function showStockAlertModal(){
   const lowThreshold = parseInt(localStorage.getItem('plc_pref_stock_min') || '10');
   const inf=['service','grooming','lab','surgery'];
   const outItems=p.filter(pr=>pr.stock===0&&!inf.includes(pr.category));
-  const lowItems=p.filter(pr=>pr.stock>0&&pr.stock<999&&pr.stock<=(pr.lowThreshold || lowThreshold));
+  const lowItems=p.filter(pr=>pr.stock>0&&!isUnlimitedStock(pr)&&pr.stock<=(pr.lowThreshold || lowThreshold));
   let html='';
   if(outItems.length>0){html+=`<p style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--danger);margin-bottom:7px">Out of Stock (${outItems.length})</p>`;html+=outItems.map(pr=>`<div class="osi"><div><div class="osn">${pr.name}</div><div class="osc">${CAT_LABELS[pr.category]||pr.category}</div></div><span class="spill sout">Out</span></div>`).join('');}
   if(lowItems.length>0){html+=`<p style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--warn);margin-top:12px;margin-bottom:7px">Low Stock (${lowItems.length})</p>`;html+=lowItems.map(pr=>`<div class="osi"><div><div class="osn">${pr.name}</div><div class="osc">${CAT_LABELS[pr.category]||pr.category} · ${pr.stock} left</div></div><span class="spill slow">Low</span></div>`).join('');}
@@ -3423,13 +3423,13 @@ function buildCatBtns(){
 function updateGrid(){
   const grid=document.getElementById('pgrid');if(!grid)return;
   const q=searchQ.toLowerCase();
-  const fil=products.filter(p=>(curFilter==='all'||p.category===curFilter)&&(p.name.toLowerCase().includes(q)||(CAT_LABELS[p.category]||p.category).toLowerCase().includes(q)));
+  const fil=products.filter(p=>!isBulkStock(p)&&(curFilter==='all'||p.category===curFilter)&&(p.name.toLowerCase().includes(q)||(CAT_LABELS[p.category]||p.category).toLowerCase().includes(q)));
   grid.innerHTML=fil.length===0?`<div class="es" style="grid-column:1/-1"><div class="icon">${CB_ICONS.searchIcon}</div><p>No products match your search.</p></div>`:fil.map(p=>pcard(p)).join('');
   updateCartDisplay();
 }
 
 function pcard(p){
-  const isOut=p.stock===0,isLow=p.stock>0&&p.stock<=p.lowThreshold&&p.stock<999;
+  const isOut=p.stock===0,isLow=p.stock>0&&p.stock<=p.lowThreshold&&!isUnlimitedStock(p);
   const iconKey=(CAT_ICONS[p.category]||['package'])[parseInt(p.id.replace(/\D/g,''))%(CAT_ICONS[p.category]||['package']).length]||'package';
   const iconHtml=CB_ICONS[iconKey]||CB_ICONS.package;
   return`<div class="pcard ${isOut?'out':''}" onclick="addToCart('${p.id}')">
@@ -3438,7 +3438,7 @@ function pcard(p){
     ${p.image?`<div style="position:absolute;top:6px;left:6px;width:64px;height:64px;border-radius:8px;overflow:hidden;border:1.5px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:2"><img src="${p.image}" style="width:100%;height:100%;object-fit:cover"></div>`:''}
     <div class="pname" style="${p.image?'margin-top:42px':''}">${p.name}</div>
     <div class="pprice">Rs ${p.price.toLocaleString()}</div>
-    <div class="pstock ${isOut?'ot':isLow?'low':''}">${isOut?'Out of stock':p.stock>=999?'Always available':`${p.stock} ${p.unit}s left`}</div>
+    <div class="pstock ${isOut?'ot':isLow?'low':''}">${isOut?'Out of stock':isUnlimitedStock(p)?'Always available':`${p.stock} ${p.unit}s left`}</div>
   </div>`;
 }
 
@@ -3617,10 +3617,10 @@ function updateTbarSub(){
   document.getElementById('tbar-sub').textContent=`Today: ${ts.length} · Rs ${ts.reduce((s,x)=>s+(x.total-(x.refundAmount||0)),0).toLocaleString()}`;
 }
 function addToCart(id){
-  const p=products.find(p=>p.id===id);if(!p||p.stock===0)return;
+  const p=products.find(p=>p.id===id);if(!p||isBulkStock(p)||p.stock===0)return;
   const ex=cart.find(i=>i.id===id);
   const isNew = !ex;
-  if(ex){if(p.stock<999&&ex.qty>=p.stock){toast('Not enough stock!','err');return;}ex.qty++;}
+  if(ex){if(!isUnlimitedStock(p)&&ex.qty>=p.stock){toast('Not enough stock!','err');return;}ex.qty++;}
   else cart.push({id,name:p.name,price:p.price,qty:1,category:p.category,image:p.image});
   SFX.addToCart();
   updateCartDisplay(isNew ? id : null);
@@ -3637,7 +3637,7 @@ function chPrice(id,val){
 function chQty(id,d){
   const item=cart.find(i=>i.id===id);const p=products.find(p=>p.id===id);if(!item)return;
   const nq=item.qty+d;if(nq<=0){remCart(id);return;}
-  if(p&&p.stock<999&&nq>p.stock){toast('Exceeds stock!','wrn');return;}
+  if(p&&!isUnlimitedStock(p)&&nq>p.stock){toast('Exceeds stock!','wrn');return;}
   item.qty=nq;updateCartDisplay();
 }
 function remCart(id){SFX.removeItem();cart=cart.filter(i=>i.id!==id);updateCartDisplay();}
@@ -3645,11 +3645,13 @@ function clrCart(){cart=[];discount=0;discInput='';deliveryFee=0;delInput='';cus
 
 function processPayment(splitDetails){
   if(cart.length===0)return;
+  ({products,sales}=loadData());
+  if(cart.some(item=>{const p=products.find(x=>x.id===item.id);return !p||isBulkStock(p)||(!isUnlimitedStock(p)&&p.stock<item.qty);})){toast('A cart item is no longer available in that quantity.','wrn');return;}
   SFX.cashRegister();
   const sub=cart.reduce((s,i)=>s+i.price*i.qty,0);
   const disc=Math.min(discount,sub);const tot=sub-disc+deliveryFee;
   const sid='INV-'+Date.now().toString().slice(-6);
-  cart.forEach(item=>{const p=products.find(pr=>pr.id===item.id);if(p&&p.stock<999)p.stock-=item.qty;});
+  cart.forEach(item=>{const p=products.find(pr=>pr.id===item.id);if(p&&!isUnlimitedStock(p))p.stock-=item.qty;});
   saveProducts(products);
   const sale={id:sid,date:new Date().toISOString(),items:[...cart],subtotal:sub,discount:disc,deliveryFee:deliveryFee,total:tot,payMethod:splitDetails?'split':payMethod,customerName:custName.trim(),customerPhone:custPhone.trim(),doctor:selectedDoctor};
   if(!splitDetails && payMethod==='online') sale.onlineAccount = onlineAccount;
@@ -3672,7 +3674,7 @@ function processPayment(splitDetails){
     showReceipt(sale);
   }
   toast(`Sale ${sid} · Rs ${tot.toLocaleString()}`,'suc');
-  cart.forEach(item=>{const p=products.find(pr=>pr.id===item.id);if(p&&p.stock<999&&p.stock<=p.lowThreshold)setTimeout(()=>toast(`⚠ Low: ${p.name} (${p.stock} left)`,'wrn'),700);});
+  cart.forEach(item=>{const p=products.find(pr=>pr.id===item.id);if(p&&!isUnlimitedStock(p)&&p.stock<=p.lowThreshold)setTimeout(()=>toast(`⚠ Low: ${p.name} (${p.stock} left)`,'wrn'),700);});
   cart=[];discount=0;discInput='';deliveryFee=0;delInput='';custName='';custPhone='';payMethod='cash';selectedDoctor='';
   updateStockBadge();updateTbarSub();updateCartDisplay();updateDuesBadge();
   // Re-render product grid to show updated stock
@@ -4012,9 +4014,9 @@ let invSearch='';
 function renderInventory(c){
   const data=loadData();products=data.products;
   const inf=['service','grooming','lab','surgery'];
-  const tot=products.length,low=products.filter(p=>p.stock>0&&p.stock<=p.lowThreshold&&p.stock<999).length,out=products.filter(p=>p.stock===0&&!inf.includes(p.category)).length;
-  const val=products.filter(p=>p.stock<999).reduce((s,p)=>s+p.stock*p.price,0);
-  const lowP=products.filter(p=>p.stock>0&&p.stock<=p.lowThreshold&&p.stock<999);
+  const tot=products.length,low=products.filter(p=>p.stock>0&&p.stock<=p.lowThreshold&&!isUnlimitedStock(p)).length,out=products.filter(p=>p.stock===0&&!inf.includes(p.category)).length;
+  const val=products.filter(p=>!isUnlimitedStock(p)).reduce((s,p)=>s+p.stock*p.price,0);
+  const lowP=products.filter(p=>p.stock>0&&p.stock<=p.lowThreshold&&!isUnlimitedStock(p));
   const shown=products.filter(p=>curFilter==='all'||p.category===p.category&&(curFilter==='all'||p.category===curFilter));
   let shownF=products.filter(p=>curFilter==='all'||p.category===curFilter);
   if(curFilter==='expiring'){
@@ -4059,7 +4061,7 @@ function renderInventory(c){
 }
 
 function buildInvRow(p){
-  const isOut=p.stock===0,isLow=!isOut&&p.stock<=p.lowThreshold&&p.stock<999;
+  const isOut=p.stock===0,isLow=!isOut&&p.stock<=p.lowThreshold&&!isUnlimitedStock(p);
   const st=isOut?'<span class="spill sout">Out</span>':isLow?'<span class="spill slow">Low</span>':'<span class="spill sok">OK</span>';
   let expiryCell='<span style="color:var(--muted);font-size:10px">—</span>';
   if(p.expiryDate){
@@ -4072,11 +4074,11 @@ function buildInvRow(p){
     <td style="font-weight:600"><div style="display:flex;align-items:center;gap:6px">${p.image?`<button onclick="event.stopPropagation();viewProductImg('${p.id}')" style="width:20px;height:20px;padding:0;border:1px solid var(--border);border-radius:3px;overflow:hidden;cursor:pointer;flex-shrink:0;background:none"><img src="${p.image}" style="width:100%;height:100%;object-fit:cover"></button>`:''}<span>${p.name}</span>${p.image?`<button onclick="event.stopPropagation();viewProductImg('${p.id}')" style="font-size:9px;padding:1px 5px;border-radius:3px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);cursor:pointer;white-space:nowrap">View</button>`:''}</div></td>
     <td><span class="ctag ct-${p.category}" style="position:static;white-space:nowrap">${CAT_LABELS[p.category]||p.category}</span></td>
     <td>Rs ${p.price.toLocaleString()}</td>
-    <td style="font-weight:700;font-family:'Syne',sans-serif">${p.stock>=999?'∞':p.stock}</td>
+    <td style="font-weight:700;font-family:'Syne',sans-serif">${isUnlimitedStock(p)?'∞':p.stock}</td>
     <td style="color:var(--muted)">${p.unit}</td>
     <td>${expiryCell}</td>
     <td>${st}</td>
-    <td style="color:var(--muted)">${p.stock<999?'Rs '+(p.stock*p.price).toLocaleString():'—'}</td>
+    <td style="color:var(--muted)">${!isUnlimitedStock(p)?'Rs '+(p.stock*p.price).toLocaleString():'—'}</td>
     <td><button class="btn btn-d" style="padding:3px 8px;font-size:10.5px;white-space:nowrap" onclick="delSingle('${p.id}')">Delete</button></td>
   </tr>`;
 }
@@ -4131,16 +4133,30 @@ function showConfirm(title, msg, btnText, btnColor, onConfirm) {
   openModal('confirm-modal');
 }
 
-function delSingle(id){
+function canDeleteStock(p,all,selected=new Set()){
+  if(isBulkStock(p))return !all.some(x=>x.bulkStockId===p.id&&!selected.has(x.id));
+  return true;
+}
+function delSingle(id,fromRestock=false){
+  if(fromRestock&&!adminSessionActive)return;
+  const all=loadData().products,p=all.find(x=>x.id===id);
+  if(!p)return;
+  if(!canDeleteStock(p,all)){toast('Remove the linked pack sizes before deleting their loose-stock product.','wrn');return;}
   showConfirm(
     '<span style="color:var(--danger)">Delete Product</span>',
-    'Are you sure you want to permanently delete this product? This cannot be undone.',
+    'Delete this product and its remaining stock? Past sales are kept. This cannot be undone.',
     'Delete Product',
     'var(--danger)',
     () => {
+      if(fromRestock&&!adminSessionActive)return;
       const data=loadData();products=data.products;
+      const p=products.find(x=>x.id===id);
+      if(!p||!canDeleteStock(p,products))return;
       products=products.filter(p=>p.id!==id);saveProducts(products);
-      toast('Product deleted.','wrn');renderInventory(document.getElementById('main-content'));
+      cart=cart.filter(item=>item.id!==id);
+      toast('Product deleted. Past sales were kept.','wrn');
+      if(fromRestock)showRestockForm(restockSearch);else renderInventory(document.getElementById('main-content'));
+      updateStockBadge();
     }
   );
 }
@@ -4148,7 +4164,9 @@ function delSelected(){
   if(selIds.size===0)return;
   if(!confirm(`Delete ${selIds.size} selected item${selIds.size>1?'s':''}? Cannot be undone.`))return;
   const data=loadData();products=data.products;
+  if(products.some(p=>selIds.has(p.id)&&!canDeleteStock(p,products,selIds))){toast('Remove the linked pack sizes before deleting their loose-stock product.','wrn');return;}
   const n=selIds.size;products=products.filter(p=>!selIds.has(p.id));
+  cart=cart.filter(item=>!selIds.has(item.id));
   saveProducts(products);selIds.clear();
   toast(`Deleted ${n} item${n>1?'s':''}.`,'wrn');
   renderInventory(document.getElementById('main-content'));updateStockBadge();
@@ -4183,6 +4201,57 @@ function filterInvTable(){
 }
 
 // ── STOCK (always re-auth) ────────────────────────────────────────────────────
+// Loose stock and finished packs are separate stock records.
+function isBulkStock(p){ return p?.stockKind==='bulk-kg'; }
+function isPackStock(p){ return p?.stockKind==='weighed-pack'; }
+function isUnlimitedStock(p){ return !isBulkStock(p)&&!isPackStock(p)&&p.stock>=999; }
+function kgToStockGrams(value){
+  const str=String(value??'').trim();
+  if(!/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/.test(str)) return null;
+  const [whole,frac='']=str.split('.');
+  const grams=Number(whole)*1000+Number(frac.padEnd(3,'0'));
+  return Number.isSafeInteger(grams)?grams:null;
+}
+function weightEntryGrams(value,unit){
+  if(unit==='kg')return kgToStockGrams(value);
+  if(unit!=='g')return null;
+  const str=String(value??'').trim();
+  if(!/^\d+$/.test(str))return null;
+  const n=Number(str);
+  return Number.isSafeInteger(n)?n:null;
+}
+function weightUnitOptions(primary='kg'){
+  return primary==='g'?'<option value="g">g</option><option value="kg">kg</option>':'<option value="kg">kg</option><option value="g">g</option>';
+}
+function changeWeightInput(inputId,unit){
+  const input=document.getElementById(inputId);
+  if(input)input.step=unit==='g'?'1':'0.001';
+}
+function positiveStockInteger(value){
+  const str=String(value??'').trim();
+  if(!/^\d+$/.test(str))return null;
+  const n=Number(str);
+  return Number.isSafeInteger(n)&&n>0?n:null;
+}
+function stockKg(grams){ return (grams/1000).toLocaleString(undefined,{maximumFractionDigits:3})+' kg'; }
+function looseStockGrams(p){return p.looseGrams;}
+function setLooseStock(p,grams){p.looseGrams=grams;p.stock=grams/1000;}
+function planPackStock(loose,grams,count){
+  if(!Number.isSafeInteger(loose)||loose<0||!grams||!count)return null;
+  const used=grams*count;
+  return Number.isSafeInteger(used)&&used<=loose?{used,left:loose-used}:null;
+}
+function stockText(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function stockCategoryOptions(selected){
+  return ALL_CATS.filter(c=>c!=='all').map(c=>`<option value="${stockText(c)}"${c===selected?' selected':''}>${stockText(CAT_LABELS[c]||c)}</option>`).join('');
+}
+function stockEntry(p,type,quantity,unit=p.unit,costPrice=p.costPrice||0,note=''){
+  return {id:'SL-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),date:new Date().toISOString(),type,productId:p.id,productName:p.name,quantity,unit,costPrice,totalCost:quantity*costPrice,note};
+}
+function commitStockChanges(log){
+  saveProducts(products);
+  localStorage.setItem('plc_stock_log',JSON.stringify(log));
+}
 function renderStock(c){
   c.innerHTML=`<div class="stabs2">
     <button class="stab2 active" onclick="showStockTab('add')">➕ Add New Product</button>
@@ -4216,9 +4285,13 @@ function showAddForm(){
         </select>
       </div>
 
-      <div class="fg"><label>Selling Price (Rs) *</label><input id="np" type="number" placeholder="0" min="0"></div>
+      <div class="fg"><label id="n-price-label">Selling Price (Rs) *</label><input id="np" type="number" placeholder="0" min="0"></div>
       <div class="fg"><label>Cost Price (Rs)</label><input id="ncp" type="number" placeholder="0" min="0"></div>
-      <div class="fg"><label>Stock (999 = unlimited)</label><input id="ns" type="number" placeholder="0" min="0"></div>
+      <div class="fg"><label for="n-stock-kind">Track stock by</label><select id="n-stock-kind" onchange="toggleStockKind()">
+        <option value="count">Pieces / existing units</option><option value="bulk-kg">Loose stock by weight (kg)</option>
+      </select></div>
+      <div class="fg"><label id="n-stock-label" for="ns">Stock (999 = unlimited)</label><input id="ns" type="number" placeholder="0" min="0" step="1"></div>
+      <div class="fg" id="n-weight-unit-field" hidden><label for="n-weight-unit">Opening stock unit</label><select id="n-weight-unit" onchange="changeWeightInput('ns',this.value)">${weightUnitOptions()}</select></div>
       <div class="fg"><label>Unit</label><input id="nu" placeholder="e.g. tablet, session"></div>
       <div class="fg"><label>Low Stock Alert At</label><input id="nt" type="number" placeholder="5" min="0"></div>
       <div class="fg"><label>Expiry Date (optional)</label><input id="ne" type="date"></div>
@@ -4235,6 +4308,15 @@ function showAddForm(){
     </div>
     <button class="btn btn-p" style="margin-top:14px;padding:9px 24px" onclick="addProduct()">Save Product</button>
   </div>`;
+}
+function toggleStockKind(){
+  const byWeight=document.getElementById('n-stock-kind').value==='bulk-kg';
+  document.getElementById('n-stock-label').textContent=byWeight?'Opening loose stock':'Stock (999 = unlimited)';
+  document.getElementById('n-price-label').textContent=byWeight?'Inventory value per kg (Rs)':'Selling Price (Rs) *';
+  document.getElementById('nu').disabled=byWeight;
+  document.getElementById('n-weight-unit-field').hidden=!byWeight;
+  changeWeightInput('ns',byWeight?document.getElementById('n-weight-unit').value:'g');
+  document.getElementById('nt').step=byWeight?'0.001':'1';
 }
 function checkDuplicateProduct(val) {
   const w = document.getElementById('np-dup-warn');
@@ -4286,7 +4368,7 @@ function filterRestockLive(q){
 function showRestockForm(q){
   restockSearch=q||restockSearch||'';
   const data=loadData();products=data.products;
-  const all=products.filter(p=>p.stock<999);
+  const all=products.filter(p=>!isUnlimitedStock(p)||adminSessionActive);
   const rest=restockSearch?all.filter(p=>p.name.toLowerCase().includes(restockSearch.toLowerCase())):all;
   document.getElementById('stock-ra').innerHTML=`<div class="fsec">
     <h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:8px;vertical-align:middle;margin-top:-2px"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg> Restock Items</h3>
@@ -4303,14 +4385,16 @@ function showRestockForm(q){
     </div>
     <p style="font-size:11px;color:var(--muted);margin-bottom:10px">Enter quantities received and click Apply.</p>
     <div id="restock-list">${rest.length===0?`<div style="text-align:center;padding:20px;color:var(--muted);font-size:12px">No products match "${restockSearch}"</div>`:rest.map(p=>{const lw=p.stock<=p.lowThreshold;return`<div class="ri-item">
-      <div class="ri-info"><div class="ri-name">${p.name}</div><div class="ri-cur" style="color:${lw?'var(--warn)':'var(--muted)'}">${lw?'⚠ ':''}${p.stock} ${p.unit}s · Rs ${p.price.toLocaleString()}</div></div>
+      <div class="ri-info"><div class="ri-name">${stockText(p.name)}</div><div class="ri-cur" style="color:${lw?'var(--warn)':'var(--muted)'}">${lw?'⚠ ':''}${isBulkStock(p)?`${stockKg(looseStockGrams(p))} loose · ${products.filter(x=>x.bulkStockId===p.id).reduce((sum,x)=>sum+x.stock,0)} packed units`:isUnlimitedStock(p)?'Unlimited':`${p.stock} ${stockText(p.unit)}s · Rs ${p.price.toLocaleString()}`}</div></div>
       <div style="display:flex;gap:4px;align-items:center">
         <button class="btn btn-s" style="font-size:9px;padding:3px 6px;white-space:nowrap" onclick="editRestockItem('${p.id}')" title="Edit product details">${CB_ICONS.edit} Edit</button>
-        <input style="width:75px;text-align:center;background:var(--surface2);border:1.5px solid var(--border);border-radius:7px;padding:5px;color:var(--text);font-size:12.5px;outline:none;direction:ltr;unicode-bidi:normal;"
-          id="ri-${p.id}" type="number" placeholder="+0" min="0" dir="ltr"
-          onkeydown="if(event.key==='Enter')applyRestockItem('${p.id}');"
-          onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
-        <button class="btn btn-p" style="font-size:9px;padding:4px 8px;white-space:nowrap" onclick="applyRestockItem('${p.id}')">Save</button>
+        ${isBulkStock(p)?`<button class="btn btn-s" onclick="openPackStock('${p.id}')">Make Packs</button>`:''}
+        ${!isPackStock(p)&&!isUnlimitedStock(p)?`<input style="width:85px;text-align:center" aria-label="${isBulkStock(p)?'Weight':'Units'} to restock"
+          id="ri-${p.id}" type="number" placeholder="${isBulkStock(p)?'+ weight':'+0'}" min="0" step="${isBulkStock(p)?'0.001':'1'}"
+          onkeydown="if(event.key==='Enter')applyRestockItem('${p.id}');">
+        ${isBulkStock(p)?`<select id="ri-unit-${p.id}" aria-label="Restock weight unit" onchange="changeWeightInput('ri-${p.id}',this.value)">${weightUnitOptions()}</select>`:''}
+        <button class="btn btn-p" onclick="applyRestockItem('${p.id}')">Save</button>`:''}
+        ${adminSessionActive?`<button class="btn btn-d" onclick="deleteRestockItem('${p.id}')">Delete</button>`:''}
       </div>
     </div>`}).join('')}</div>
     <button class="btn btn-p" style="margin-top:12px;padding:9px 24px" onclick="applyRestock()">${CB_ICONS.success} Apply Restock</button>
@@ -4319,6 +4403,7 @@ function showRestockForm(q){
   setTimeout(()=>document.getElementById('restock-search')?.focus(),60);
 }
 function addProduct(){
+  if(!adminSessionActive)return;
   const name=document.getElementById('nn').value.trim();
   let cat=document.getElementById('nc').value;
   if(cat==='other'){
@@ -4337,20 +4422,27 @@ function addProduct(){
 
   const price=parseInt(document.getElementById('np').value)||0;
   const costPrice=parseInt(document.getElementById('ncp').value)||0;
-  const stock=parseInt(document.getElementById('ns').value)||0;
-  const unit=document.getElementById('nu').value.trim()||'piece';
-  const thr=parseInt(document.getElementById('nt').value)||5;
+  const bulk=document.getElementById('n-stock-kind')?.value==='bulk-kg';
+  const rawStock=document.getElementById('ns').value;
+  const rawThreshold=document.getElementById('nt').value;
+  const grams=bulk?weightEntryGrams(rawStock||'0',document.getElementById('n-weight-unit').value):null;
+  const gramsThreshold=bulk?kgToStockGrams(rawThreshold||'0'):null;
+  if(bulk&&(grams===null||gramsThreshold===null)){toast('Enter whole grams or kilograms with up to three decimal places.','err');return;}
+  const stock=bulk?grams/1000:(parseInt(rawStock)||0);
+  const unit=bulk?'kg':(document.getElementById('nu').value.trim()||'piece');
+  const thr=bulk?gramsThreshold/1000:(parseInt(rawThreshold)||5);
   const barcode=(document.getElementById('nbc')?.value||'').trim();
   const expiryDate=document.getElementById('ne')?.value||'';
   if(!name){toast('Enter product name.','err');return;}
-  if(price<=0){toast('Enter valid selling price.','err');return;}
+  if(!bulk&&price<=0){toast('Enter valid selling price.','err');return;}
   const data=loadData();products=data.products;
   const imgEl=document.getElementById('np-img-prev');
   const image=(imgEl&&imgEl.style.display!=='none'&&imgEl.src&&imgEl.src.startsWith('data:'))?imgEl.src:'';
   const newProduct = {id:'p'+Date.now(),name,category:cat,price,costPrice,stock,unit,lowThreshold:thr,barcode,image,expiryDate};
+  if(bulk)Object.assign(newProduct,{stockKind:'bulk-kg',looseGrams:grams});
   products.push(newProduct);
   const stockLog = JSON.parse(localStorage.getItem('plc_stock_log'))||[];
-  stockLog.unshift({id:'SL-'+Date.now(), date:new Date().toISOString(), type:'new', productId:newProduct.id, productName:name, quantity:stock, costPrice:costPrice, totalCost:stock*costPrice, note:''});
+  stockLog.unshift(stockEntry(newProduct,'new',stock));
   localStorage.setItem('plc_stock_log', JSON.stringify(stockLog));
   saveProducts(products);toast(`${CB_ICONS.success} "${name}" added!`,'suc');renderPage('stock');
 }
@@ -4371,7 +4463,9 @@ function renderStockHistory(c){
     const m2 = new Date(now.getFullYear(), now.getMonth(), 0);
     filtered = log.filter(l=>{const d=new Date(l.date); return d>=m1 && d<=m2;});
   }
-  const totalItems = filtered.reduce((a,b)=>a+b.quantity,0);
+  const receipts=filtered.filter(x=>x.type==='restock'||x.type==='new');
+  const totalItems=receipts.filter(x=>x.unit!=='kg').reduce((sum,x)=>sum+x.quantity,0);
+  const totalKg=receipts.filter(x=>x.unit==='kg').reduce((sum,x)=>sum+x.quantity,0);
   const totalCost = filtered.reduce((a,b)=>a+b.totalCost,0);
   c.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
@@ -4387,7 +4481,7 @@ function renderStockHistory(c){
     <div class="inv-stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px">
       <div class="scard">
         <div class="slbl">Total Items Received</div>
-        <div class="sval ac">${totalItems.toLocaleString()}</div>
+        <div class="sval ac">${totalItems.toLocaleString()} units${totalKg?' · '+stockKg(Math.round(totalKg*1000)):''}</div>
       </div>
       <div class="scard">
         <div class="slbl">Total Cost</div>
@@ -4413,8 +4507,8 @@ function renderStockHistory(c){
             return `<tr>
               <td style="color:var(--muted);font-size:11.5px">${ts}</td>
               <td><span class="spill ${l.type==='new'?'sok':l.type==='restock'?'slow':''}" style="text-transform:uppercase;font-size:9px;${l.type==='refund'?'background:var(--danger);color:#fff':''}">${l.type}</span></td>
-              <td style="font-weight:600">${l.productName}</td>
-              <td style="font-weight:700">+${l.quantity}</td>
+              <td style="font-weight:600">${stockText(l.productName)}</td>
+              <td style="font-weight:700">+${l.quantity} ${stockText(l.unit||'')}${l.note?`<br><small>${stockText(l.note)}</small>`:''}</td>
               <td>Rs ${l.costPrice.toLocaleString()}</td>
               <td style="font-weight:600;color:var(--warn)">Rs ${l.totalCost.toLocaleString()}</td>
             </tr>`;
@@ -4434,37 +4528,112 @@ function exportStockHistExcel(){
   const url=window.URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=url;a.download='StockHistory.csv';a.click();
 }
-function applyRestockItem(id){
-  const data=loadData(); products=data.products;
-  const p = products.find(x=>x.id===id); if(!p) return;
-  const inp = document.getElementById('ri-'+id); if(!inp) return;
-  const q = parseInt(inp.value)||0; 
-  if(q<=0){toast('Enter quantity to restock','wrn');return;}
-  
-  p.stock+=q;
-  const stockLog = JSON.parse(localStorage.getItem('plc_stock_log'))||[];
-  stockLog.unshift({id:'SL-'+Date.now(), date:new Date().toISOString(), type:'restock', productId:p.id, productName:p.name, quantity:q, costPrice:p.costPrice||0, totalCost:q*(p.costPrice||0), note:''});
-  localStorage.setItem('plc_stock_log', JSON.stringify(stockLog));
-  saveProducts(products);
-  toast(`Restocked ${q} ${p.name}!`, 'suc');
-  inp.value='';
-  showRestockForm(restockSearch);
-  updateStockBadge();
+function readRestockChange(p,raw,unit='kg'){
+  if(!p||isUnlimitedStock(p)||isPackStock(p))return null;
+  if(isBulkStock(p)){
+    const grams=weightEntryGrams(raw,unit);
+    if(!grams||!Number.isSafeInteger(looseStockGrams(p)+grams))return null;
+    return {quantity:grams/1000,grams};
+  }
+  const quantity=positiveStockInteger(raw);
+  return quantity&&Number.isSafeInteger(p.stock+quantity)?{quantity}:null;
 }
-
+function applyRestockQuantity(p,change){
+  if(isBulkStock(p))setLooseStock(p,looseStockGrams(p)+change.grams);
+  else p.stock+=change.quantity;
+}
+function applyRestockItem(id){
+  if(!adminSessionActive)return;
+  products=loadData().products;
+  const p=products.find(x=>x.id===id);
+  const change=readRestockChange(p,document.getElementById('ri-'+id)?.value,document.getElementById('ri-unit-'+id)?.value);
+  if(!change){toast('Enter a positive quantity in the displayed unit.','wrn');return;}
+  const log=JSON.parse(localStorage.getItem('plc_stock_log'))||[];
+  applyRestockQuantity(p,change);
+  log.unshift(stockEntry(p,'restock',change.quantity));
+  commitStockChanges(log);
+  toast('Restocked '+p.name,'suc');showRestockForm(restockSearch);updateStockBadge();
+}
 function applyRestock(){
-  const data=loadData();products=data.products;let cnt=0;
-  const stockLog = JSON.parse(localStorage.getItem('plc_stock_log'))||[];
-  products.filter(p=>p.stock<999).forEach(p=>{
-    const inp=document.getElementById('ri-'+p.id);if(!inp)return;
-    const q=parseInt(inp.value)||0;if(q>0){
-      p.stock+=q;cnt++;
-      stockLog.unshift({id:'SL-'+Date.now()+cnt, date:new Date().toISOString(), type:'restock', productId:p.id, productName:p.name, quantity:q, costPrice:p.costPrice||0, totalCost:q*(p.costPrice||0), note:''});
-    }
-  });
-  if(cnt===0){toast('No quantities entered.','wrn');return;}
-  localStorage.setItem('plc_stock_log', JSON.stringify(stockLog));
-  saveProducts(products);toast(`Restocked ${cnt} item(s)!`,'suc');renderPage('stock');updateStockBadge();
+  if(!adminSessionActive)return;
+  products=loadData().products;
+  const changes=[];
+  for(const p of products){
+    const raw=document.getElementById('ri-'+p.id)?.value;
+    if(raw==null||raw.trim()==='')continue;
+    const change=readRestockChange(p,raw,document.getElementById('ri-unit-'+p.id)?.value);
+    if(!change){toast('Check the quantity for '+p.name,'wrn');return;}
+    changes.push({p,change});
+  }
+  if(!changes.length){toast('No quantities entered.','wrn');return;}
+  const log=JSON.parse(localStorage.getItem('plc_stock_log'))||[];
+  for(const {p,change} of changes){applyRestockQuantity(p,change);log.unshift(stockEntry(p,'restock',change.quantity));}
+  commitStockChanges(log);
+  toast('Restocked '+changes.length+' item(s).','suc');showRestockForm(restockSearch);updateStockBadge();
+}
+function openPackStock(id){
+  if(!adminSessionActive)return;
+  const p=loadData().products.find(x=>x.id===id);
+  if(!isBulkStock(p))return;
+  document.getElementById('auth-title').textContent='Make Packs';
+  document.getElementById('auth-body').innerHTML=`
+    <p><strong>${stockText(p.name)}</strong> · ${stockKg(looseStockGrams(p))} loose</p>
+    <div class="fgrid">
+      <div class="fg"><label for="pack-g">Weight of one pack</label><input id="pack-g" type="number" min="0" step="1" oninput="previewPackStock('${p.id}')"></div>
+      <div class="fg"><label for="pack-unit">Pack weight unit</label><select id="pack-unit" onchange="changeWeightInput('pack-g',this.value);previewPackStock('${p.id}')">${weightUnitOptions('g')}</select></div>
+      <div class="fg"><label for="pack-count">Number of packs</label><input id="pack-count" type="number" min="1" step="1" oninput="previewPackStock('${p.id}')"></div>
+      <div class="fg"><label for="pack-price">Selling price per pack (Rs)</label><input id="pack-price" type="number" min="1" step="1"><small>Required for a new pack size.</small></div>
+    </div>
+    <p id="pack-preview" aria-live="polite">Enter a weight and pack count.</p>
+    <button class="pwbtn" onclick="savePackStock('${p.id}')">Save Packs</button>`;
+  openModal('auth-modal');
+}
+function previewPackStock(id){
+  const p=loadData().products.find(x=>x.id===id);
+  if(!isBulkStock(p))return;
+  const g=weightEntryGrams(document.getElementById('pack-g')?.value,document.getElementById('pack-unit')?.value);
+  const count=positiveStockInteger(document.getElementById('pack-count')?.value);
+  const plan=planPackStock(looseStockGrams(p),g,count);
+  document.getElementById('pack-preview').textContent=plan?`${stockKg(plan.used)} packed · ${stockKg(plan.left)} loose remaining`:
+      g&&count?'Not enough loose stock for that many packs.':'Enter a weight and pack count.';
+}
+function preparePackedStock(parent,pack,grams,count,price){
+  const plan=planPackStock(looseStockGrams(parent),grams,count);
+  if(!plan)return {error:'Check the weights: there is not enough loose stock for those packs.'};
+  if(!pack&&!price)return {error:'Enter a selling price for this new pack size.'};
+  const nextCount=(pack?.stock||0)+count;
+  if(!Number.isSafeInteger(nextCount))return {error:'Pack quantity is too large.'};
+  return {plan,nextCount};
+}
+function savePackStock(id){
+  if(!adminSessionActive)return;
+  products=loadData().products;
+  const parent=products.find(x=>x.id===id);
+  if(!isBulkStock(parent))return;
+  const grams=weightEntryGrams(document.getElementById('pack-g')?.value,document.getElementById('pack-unit')?.value);
+  const count=positiveStockInteger(document.getElementById('pack-count')?.value);
+  const rawPrice=document.getElementById('pack-price')?.value||'';
+  const price=positiveStockInteger(rawPrice);
+  if(rawPrice&&!price){toast('Enter a positive whole-rupee price.','wrn');return;}
+  let pack=products.find(x=>isPackStock(x)&&x.bulkStockId===id&&x.gramsPerPack===grams&&x.expiryDate===parent.expiryDate);
+  const result=preparePackedStock(parent,pack,grams,count,price);
+  if(result.error){toast(result.error,'wrn');return;}
+  if(!pack){
+    pack={id:'pack-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),name:parent.name+' ('+grams+' g)',category:parent.category,
+      price,costPrice:Math.round((parent.costPrice||0)*grams/10)/100,unit:'pack',lowThreshold:5,barcode:'',
+      image:parent.image||'',expiryDate:parent.expiryDate,stock:0,stockKind:'weighed-pack',bulkStockId:id,gramsPerPack:grams};
+    products.push(pack);
+  }else if(price)pack.price=price;
+  const log=JSON.parse(localStorage.getItem('plc_stock_log'))||[];
+  setLooseStock(parent,result.plan.left);pack.stock=result.nextCount;
+  log.unshift(stockEntry(pack,'pack',count,'pack',0,stockKg(result.plan.used)+' moved from loose stock'));
+  commitStockChanges(log);
+  closeModal('auth-modal');showRestockForm(restockSearch);updateStockBadge();
+  toast(count+' packs saved. '+stockKg(result.plan.left)+' remains loose.','suc');
+}
+function deleteRestockItem(id){
+  if(!adminSessionActive){toast('Admin access is required.','err');return;}
+  delSingle(id,true);
 }
 
 function editRestockItem(id){
@@ -4473,13 +4642,14 @@ function editRestockItem(id){
   if(!p) return;
   document.getElementById('auth-title').innerHTML=CB_ICONS.edit + ' Edit Product';
   document.getElementById('auth-body').innerHTML=`
-    <p style="font-size:11px;color:var(--muted);margin-bottom:12px">Edit details for <strong>${p.name}</strong></p>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:12px">Edit details for <strong>${stockText(p.name)}</strong></p>
     <div class="fgrid" style="gap:8px">
-      <div class="fg"><label>Product Name</label><input id="re-name" value="${p.name}"></div>
+      <div class="fg"><label>Product Name</label><input id="re-name" value="${stockText(p.name)}"></div>
       <div class="fg"><label>Selling Price (Rs)</label><input id="re-price" type="number" value="${p.price}" min="0"></div>
       <div class="fg"><label>Cost Price (Rs)</label><input id="re-cost" type="number" value="${p.costPrice||0}" min="0"></div>
-      <div class="fg"><label>Unit</label><input id="re-unit" value="${p.unit}"></div>
-      <div class="fg"><label>Low Stock Alert</label><input id="re-thr" type="number" value="${p.lowThreshold}" min="0"></div>
+      <div class="fg"><label for="re-category">Category</label><select id="re-category"${!adminSessionActive||isPackStock(p)?' disabled':''}>${stockCategoryOptions(p.category)}</select></div>
+      <div class="fg"><label>Unit</label><input id="re-unit" value="${stockText(p.unit)}"${isBulkStock(p)||isPackStock(p)?' disabled':''}></div>
+      <div class="fg"><label>Low Stock Alert</label><input id="re-thr" type="number" value="${p.lowThreshold}" min="0" step="${isBulkStock(p)?'0.001':'1'}"></div>
       <div class="fg"><label>Expiry Date</label><input id="re-exp" type="date" value="${p.expiryDate||''}"></div>
       <div class="fg"><label>Barcode / SKU</label><input id="re-bc" value="${p.barcode||''}" style="font-family:'Syne',sans-serif;letter-spacing:1px"></div>
     </div>
@@ -4498,16 +4668,22 @@ function editRestockItem(id){
   openModal('auth-modal');
 }
 function saveRestockEdit(id){
+  if(!adminSessionActive)return;
   const data=loadData();products=data.products;
   const p=products.find(x=>x.id===id);
   if(!p) return;
   const name=(document.getElementById('re-name')?.value||'').trim();
   if(!name){toast('Name required','err');return;}
   p.name=name;
+  const category=document.getElementById('re-category')?.value;
+  if(adminSessionActive&&!isPackStock(p)&&category!=='all'&&ALL_CATS.includes(category)){
+    p.category=category;
+    if(isBulkStock(p))products.filter(x=>x.bulkStockId===p.id).forEach(x=>{x.category=category;});
+  }
   p.price=parseInt(document.getElementById('re-price')?.value)||p.price;
   p.costPrice=parseInt(document.getElementById('re-cost')?.value)||0;
-  p.unit=(document.getElementById('re-unit')?.value||'piece').trim();
-  p.lowThreshold=parseInt(document.getElementById('re-thr')?.value)||5;
+  if(!isBulkStock(p)&&!isPackStock(p))p.unit=(document.getElementById('re-unit')?.value||'piece').trim();
+  p.lowThreshold=isBulkStock(p)?(kgToStockGrams(document.getElementById('re-thr')?.value)||0)/1000:(parseInt(document.getElementById('re-thr')?.value)||5);
   p.expiryDate=document.getElementById('re-exp')?.value||'';
   p.barcode=(document.getElementById('re-bc')?.value||'').trim();
   const imgEl=document.getElementById('re-img-prev');
@@ -5143,7 +5319,7 @@ function confirmRefund(){
         
         const data = loadData();
         const p = data.products.find(x=>x.id===item.id);
-        if(p && p.stock<999){
+        if(p && !isUnlimitedStock(p)){
            p.stock += q;
            const stockLog = JSON.parse(localStorage.getItem('plc_stock_log'))||[];
            stockLog.unshift({id:'SL-'+Date.now()+idx, date:new Date().toISOString(), type:'refund', productId:item.id, productName:item.name, quantity:q, costPrice:p.costPrice||0, totalCost:0, note:'Refunded from sale '+currentRefundSale.id});
@@ -6348,12 +6524,12 @@ async function syncToGoogleSheet(silent=false){
     ['#','Product','Category','Selling Price (Rs)','Cost Price (Rs)','Profit/Unit (Rs)','Margin %','Stock','Unit','Low Alert','Inventory Value (Rs)','Status']
   ];
   pr.forEach((p,i)=>{
-    const isOut=p.stock===0,isLow=!isOut&&p.stock<=p.lowThreshold&&p.stock<999;
+    const isOut=p.stock===0,isLow=!isOut&&p.stock<=p.lowThreshold&&!isUnlimitedStock(p);
     const cp=p.costPrice||0,prof=p.price-cp;
     const margin=cp>0?((prof/p.price)*100).toFixed(1)+'%':'N/A';
     inventorySheet.push([i+1,p.name,CAT_LABELS[p.category]||p.category,p.price,cp,prof,margin,
-      p.stock>=999?'Unlimited':p.stock,p.unit,p.lowThreshold,
-      p.stock<999?p.stock*p.price:'—',isOut?'OUT OF STOCK':isLow?'LOW STOCK':'In Stock']);
+      isUnlimitedStock(p)?'Unlimited':p.stock,p.unit,p.lowThreshold,
+      !isUnlimitedStock(p)?p.stock*p.price:'—',isOut?'OUT OF STOCK':isLow?'LOW STOCK':'In Stock']);
   });
 
   // Build detailed sales log
@@ -6448,8 +6624,8 @@ async function syncToGoogleSheet(silent=false){
     ['Synced At:',new Date().toLocaleString('en-PK')],[' '],
     ['════ INVENTORY STATUS ════',''],
     ['Total Products',pr.length],
-    ['Inventory Value (Rs)',pr.filter(p=>p.stock<999).reduce((a,p)=>a+p.stock*p.price,0)],
-    ['Low Stock Alerts',pr.filter(p=>p.stock>0&&p.stock<=p.lowThreshold&&p.stock<999).length],
+    ['Inventory Value (Rs)',pr.filter(p=>!isUnlimitedStock(p)).reduce((a,p)=>a+p.stock*p.price,0)],
+    ['Low Stock Alerts',pr.filter(p=>p.stock>0&&p.stock<=p.lowThreshold&&!isUnlimitedStock(p)).length],
     ['Out of Stock Alerts',pr.filter(p=>p.stock===0&&!inf.includes(p.category)).length],
     [' '],
     ['════ REVENUE & PROFIT ════',''],
@@ -6505,7 +6681,7 @@ async function syncToGoogleSheet(silent=false){
 
   // Category Analytics for sync
   const catSyncMap={};
-  pr.forEach(p=>{const cat=CAT_LABELS[p.category]||p.category;if(!catSyncMap[cat])catSyncMap[cat]={products:0,invValue:0,sold:0,revenue:0,profit:0};catSyncMap[cat].products++;if(p.stock<999)catSyncMap[cat].invValue+=p.stock*p.price;});
+  pr.forEach(p=>{const cat=CAT_LABELS[p.category]||p.category;if(!catSyncMap[cat])catSyncMap[cat]={products:0,invValue:0,sold:0,revenue:0,profit:0};catSyncMap[cat].products++;if(!isUnlimitedStock(p))catSyncMap[cat].invValue+=p.stock*p.price;});
   sl.forEach(s=>{s.items.forEach(item=>{const prod=pr.find(p=>p.id===item.id||p.name===item.name);const cat=prod?CAT_LABELS[prod.category]||prod.category:'Other';if(!catSyncMap[cat])catSyncMap[cat]={products:0,invValue:0,sold:0,revenue:0,profit:0};catSyncMap[cat].sold+=item.qty;catSyncMap[cat].revenue+=item.price*item.qty;const cp=prod?prod.costPrice||0:0;catSyncMap[cat].profit+=(item.price-cp)*item.qty;});});
   const catSyncSheet=[['Category','Products','Inventory Value','Units Sold','Revenue','Profit','Margin %']];
   Object.entries(catSyncMap).sort((a,b)=>b[1].revenue-a[1].revenue).forEach(([cat,v])=>{catSyncSheet.push([cat,v.products,v.invValue,v.sold,v.revenue,Math.round(v.profit),v.revenue>0?((v.profit/v.revenue)*100).toFixed(1)+'%':'—']);});
@@ -6736,12 +6912,12 @@ function exportExcel(){
      'Profit / Unit (Rs)','Margin %','Stock','Unit','Low Alert','Inventory Value (Rs)','Status']
   ];
   pr.forEach((p,i)=>{
-    const isOut=p.stock===0,isLow=!isOut&&p.stock<=p.lowThreshold&&p.stock<999;
+    const isOut=p.stock===0,isLow=!isOut&&p.stock<=p.lowThreshold&&!isUnlimitedStock(p);
     const cp=p.costPrice||0,profit=p.price-cp;
     const margin=cp>0?((profit/p.price)*100).toFixed(1)+'%':'N/A';
     inv.push([i+1,p.name,CAT_LABELS[p.category]||p.category,p.price,cp,profit,margin,
-      p.stock>=999?'Unlimited':p.stock,p.unit,p.lowThreshold,
-      p.stock<999?p.stock*p.price:'—',isOut?'OUT OF STOCK':isLow?'LOW STOCK':'In Stock']);
+      isUnlimitedStock(p)?'Unlimited':p.stock,p.unit,p.lowThreshold,
+      !isUnlimitedStock(p)?p.stock*p.price:'—',isOut?'OUT OF STOCK':isLow?'LOW STOCK':'In Stock']);
   });
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(inv),'Inventory');
 
@@ -6874,7 +7050,7 @@ function exportExcel(){
   const wProf=weekSl.reduce((a,s)=>a+calcProfit(s.items,pr),0);
   const mProf=monthSl.reduce((a,s)=>a+calcProfit(s.items,pr),0);
   const aProf=sl.reduce((a,s)=>a+calcProfit(s.items,pr),0);
-  const invVal=pr.filter(p=>p.stock<999).reduce((a,p)=>a+p.stock*p.price,0);
+  const invVal=pr.filter(p=>!isUnlimitedStock(p)).reduce((a,p)=>a+p.stock*p.price,0);
   
   const exportSummaryData = [
     ["PETS' LIFE CARE — EXECUTIVE SUMMARY"],
@@ -6882,7 +7058,7 @@ function exportExcel(){
     ['════ INVENTORY STATUS ════',''],
     ['Total Products',pr.length],
     ['Total Inventory Value (Rs)',invVal],
-    ['Low Stock Items',pr.filter(p=>p.stock>0&&p.stock<=p.lowThreshold&&p.stock<999).length],
+    ['Low Stock Items',pr.filter(p=>p.stock>0&&p.stock<=p.lowThreshold&&!isUnlimitedStock(p)).length],
     ['Out of Stock Items',pr.filter(p=>p.stock===0&&!inf.includes(p.category)).length],
     [' '],
     ['════ REVENUE & PROFIT ════',''],
@@ -6953,7 +7129,7 @@ function exportExcel(){
     const cat=CAT_LABELS[p.category]||p.category;
     if(!catMap[cat])catMap[cat]={products:0,invValue:0,sold:0,revenue:0,profit:0};
     catMap[cat].products++;
-    if(p.stock<999) catMap[cat].invValue+=p.stock*p.price;
+    if(!isUnlimitedStock(p)) catMap[cat].invValue+=p.stock*p.price;
   });
   sl.forEach(s=>{
     s.items.forEach(item=>{
@@ -7130,9 +7306,42 @@ function getStatsFilteredSales(sales){
 
 // ── AUTO UPDATE SYSTEM ───────────────────────────────────────────────────────
 let _updateInfo=null;
+let updateInstalling=false;
+window.petsUpdater?.onProgress(pct=>{
+  const target=document.getElementById('update-progress');
+  if(target)target.textContent='Downloading update: '+pct+'%';
+});
+async function installAvailableUpdate(){
+  if(!window.petsUpdater||updateInstalling)return;
+  if(cart.length){toast('Finish or clear the open sale before updating.','wrn');return;}
+  updateInstalling=true;
+  const button=document.getElementById('update-install');
+  const progress=document.getElementById('update-progress');
+  if(button)button.disabled=true;
+  if(progress)progress.textContent='Downloading update…';
+  try{
+    const result=await window.petsUpdater.install();
+    if(!result.ok)throw Error('Update failed');
+    if(progress)progress.textContent=result.later?'Downloaded. You can restart and install when ready.':'Restarting to install…';
+  }catch{
+    if(progress)progress.textContent='Update failed. Nothing was installed. You can try again.';
+  }finally{
+    updateInstalling=false;
+    if(button)button.disabled=false;
+  }
+}
 
 async function checkForUpdates(silent=true){
   try{
+    if(window.petsUpdater){
+      const update=await window.petsUpdater.check();
+      if(update.error)throw Error('Update check failed');
+      if(update.available&&/^\d+\.\d+\.\d+$/.test(update.version)){
+        _updateInfo={version:update.version,summary:'Windows update ready'};
+        showUpdateBanner(_updateInfo);
+      }else if(!silent){toast('You are on the latest available version.','suc');}
+      return;
+    }
     // Add cache-busting timestamp so we always get fresh version info
     const res=await fetch(UPDATE_CHECK_URL+'?t='+Date.now(),{
       method:'GET',
@@ -7141,7 +7350,7 @@ async function checkForUpdates(silent=true){
     });
     if(!res.ok) throw new Error('Network error');
     const data=await res.json();
-    if(!data.version) throw new Error('Invalid version file');
+    if(typeof data.version!=='string'||!/^\d+\.\d+\.\d+$/.test(data.version))throw Error('Invalid version file');
     _updateInfo=data;
     if(isNewerVersion(data.version,APP_VERSION)){
       showUpdateBanner(data);
@@ -7172,7 +7381,7 @@ function showUpdateBanner(info){
   banner.innerHTML=`
     <span>${CB_ICONS.bell}</span>
     <span class="ub-ver">v${info.version} Available</span>
-    <span style="opacity:.8">${info.summary||'New update ready'}</span>
+    <span style="opacity:.8">${stockText(info.summary||'New update ready')}</span>
     <button class="ub-btn" onclick="showUpdateModal()">View Update</button>
     <button class="ub-dismiss" onclick="document.getElementById('update-banner').remove()" title="Dismiss">✕</button>`;
   document.body.prepend(banner);
@@ -7189,19 +7398,21 @@ function showUpdateModal(){
       New version: <strong style="color:var(--success)">v${info.version}</strong>
     </p>
     ${info.changelog?`<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:4px">What's New</div>
-    <div class="update-cl">${info.changelog}</div>`:''}
+    <div class="update-cl">${stockText(info.changelog)}</div>`:''}
     <p style="font-size:11px;color:var(--muted);margin-bottom:14px;line-height:1.6">
-      Download the new version and run the installer. Your data (inventory, sales, settings) is stored locally and will be preserved automatically.
+      ${window.petsUpdater?'Download the update in the app, then restart to install it.':'Download the new version and run the installer.'} Saved inventory and sales stay in the app's data folder.
     </p>
     <div style="display:flex;gap:8px">
-      <button class="pwbtn" onclick="openDownloadLink('${info.downloadUrl||''}')">${CB_ICONS.update} Download Update</button>
+      ${window.petsUpdater?
+        `<button id="update-install" class="pwbtn" onclick="installAvailableUpdate()">${CB_ICONS.update} Download and Install</button>`:
+        `<button class="pwbtn" onclick="openDownloadLink()">${CB_ICONS.update} Download Update</button>`}
       <button class="btn btn-s" style="margin-top:0" onclick="closeModal('auth-modal')">Later</button>
-    </div>`;
+    </div><p id="update-progress" aria-live="polite"></p>`;
   openModal('auth-modal');
 }
 
-function openDownloadLink(url){
-  if(!url){toast('Download link not available.','err');return;}
+function openDownloadLink(){
+  const url='https://github.com/ahmedyasinofficial/POS-System/releases/latest/download/Pets-Life-Care-POS-Setup.exe';
   // In Electron, open in default browser
   if(window.require){
     try{const{shell}=window.require('electron');shell.openExternal(url);return;}catch(e){}

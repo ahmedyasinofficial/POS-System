@@ -10,6 +10,8 @@ on:
       - 'package-lock.json'
       - 'version.json'
       - '.github/workflows/release.yml'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -31,6 +33,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Test inventory and update logic
+        run: npm test
+
       - name: Read app version
         id: ver
         shell: pwsh
@@ -38,10 +43,38 @@ jobs:
           $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
           echo "version=$v" >> $env:GITHUB_OUTPUT
 
-      - name: Build Windows 1-Click Installer
-        run: npm run build-win -- --publish never
+      - name: Build Windows installer
+        shell: pwsh
+        env:
+          CSC_LINK: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.WINDOWS_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.WINDOWS_CSC_KEY_PASSWORD || '' }}
+          WINDOWS_PUBLISHER_NAME: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.WINDOWS_PUBLISHER_NAME || '' }}
+        run: |
+          $configured = $env:CSC_LINK -or $env:CSC_KEY_PASSWORD -or $env:WINDOWS_PUBLISHER_NAME
+          if ($configured -and -not ($env:CSC_LINK -and $env:CSC_KEY_PASSWORD -and $env:WINDOWS_PUBLISHER_NAME)) {
+            throw "Configure all Windows signing values or leave them all unset for a manual-only installer."
+          }
+          if ($configured) {
+            npm run build-win -- --publish never "--config.win.publisherName=$env:WINDOWS_PUBLISHER_NAME" --config.forceCodeSigning=true
+          } else {
+            npm run build-win -- --publish never
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($configured) {
+            $signature = Get-AuthenticodeSignature 'dist/Pets-Life-Care-POS-Setup.exe'
+            if ($signature.Status -ne 'Valid') { throw "The built installer did not pass Authenticode verification." }
+          }
+
+      - name: Upload installer for review
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Windows-review-installer
+          path: dist/Pets-Life-Care-POS-Setup.exe
+          if-no-files-found: error
 
       - name: Publish GitHub Release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
@@ -51,5 +84,6 @@ jobs:
           files: |
             dist/Pets-Life-Care-POS-Setup.exe
             dist/latest.yml
+            dist/Pets-Life-Care-POS-Setup.exe.blockmap
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
