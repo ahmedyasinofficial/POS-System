@@ -8,7 +8,6 @@ on:
       - 'app/**'
       - 'package.json'
       - 'package-lock.json'
-      - 'version.json'
       - '.github/workflows/release.yml'
   pull_request:
     branches: [main]
@@ -67,6 +66,27 @@ jobs:
             if ($signature.Status -ne 'Valid') { throw "The built installer did not pass Authenticode verification." }
           }
 
+      - name: Verify the installer on a clean Windows runner
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'PetsLifeCareInstallerSmoke'
+          $installer = (Resolve-Path 'dist/Pets-Life-Care-POS-Setup.exe').Path
+          $result = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$dir") -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Installer exited with code $($result.ExitCode)" }
+          $exe = Join-Path $dir 'Pets Life Care POS.exe'
+          if (-not (Test-Path $exe -PathType Leaf)) { throw "The installer did not put the app in the test folder" }
+          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $actual = (Get-Item $exe).VersionInfo.ProductVersion
+          if (($actual -ne $expected) -and ($actual -ne "${expected}.0")) { throw "Installed version $actual does not match $expected" }
+          $app = Start-Process -FilePath $exe -ArgumentList "--user-data-dir=$dir-test-profile" -PassThru
+          try {
+            Start-Sleep -Seconds 6
+            $app.Refresh()
+            if ($app.HasExited) { throw "The installed app exited during startup: $($app.ExitCode)" }
+          } finally {
+            if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+          }
+
       - name: Upload installer for review
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
@@ -81,7 +101,7 @@ jobs:
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           name: Pets Life Care POS v${{ steps.ver.outputs.version }}
-          body_path: version.json
+          body: 'Windows installer for Pets Life Care POS v${{ steps.ver.outputs.version }}.'
           fail_on_unmatched_files: true
           files: |
             dist/Pets-Life-Care-POS-Setup.exe
