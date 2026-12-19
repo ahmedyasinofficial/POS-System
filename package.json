@@ -11,7 +11,7 @@
     "build-mac": "electron-builder --mac",
     "build-linux": "electron-builder --linux",
     "release": "node build-scripts/release.js",
-    "test": "node --test test/*.test.cjs"
+    "test": "node --test test/stock-flow.test.cjs test/update-service.test.cjs"
   },
   "devDependencies": {
     "electron": "^29.0.0",
