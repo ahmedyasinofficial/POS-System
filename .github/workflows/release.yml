@@ -89,3 +89,51 @@ jobs:
             dist/Pets-Life-Care-POS-Setup.exe.blockmap
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  review-macos-arm64:
+    name: Build Mac test installer (Apple silicon)
+    if: github.event_name == 'pull_request'
+    runs-on: macos-15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build separate Mac review app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const {build} = require('./package.json');
+          const reviewName = 'Pets Life Care POS Review';
+          fs.writeFileSync('electron-builder.review.json', JSON.stringify({
+            ...build,
+            appId: 'com.ahmedyasin.petslifecarepos.review',
+            productName: reviewName,
+            extraMetadata: {name:'pets-life-care-pos-review',productName:reviewName},
+            directories: {output:'dist-mac-review'},
+            mac: {target:'dmg',category:'public.app-category.business',identity:null}
+          }));
+          NODE
+          npx --no-install electron-builder --config electron-builder.review.json --mac --arm64 --publish never
+      - name: Verify review app name, bundle ID, and architecture
+        run: |
+          set -eu
+          APP="$(find dist-mac-review -maxdepth 3 -name 'Pets Life Care POS Review.app' -print -quit)"
+          test -n "$APP"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Contents/Info.plist")" = 'com.ahmedyasin.petslifecarepos.review'
+          EXEC="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Contents/Info.plist")"
+          lipo -verify_arch arm64 "$APP/Contents/MacOS/$EXEC"
+          hdiutil verify "$(find dist-mac-review -maxdepth 1 -name '*.dmg' -print -quit)"
+      - name: Upload Mac review DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mac-review-installer-arm64
+          path: dist-mac-review/*.dmg
+          if-no-files-found: error
