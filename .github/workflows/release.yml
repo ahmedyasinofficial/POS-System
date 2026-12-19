@@ -129,7 +129,7 @@ jobs:
           test -n "$APP"
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Contents/Info.plist")" = 'com.ahmedyasin.petslifecarepos.review'
           EXEC="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Contents/Info.plist")"
-          lipo -verify_arch arm64 "$APP/Contents/MacOS/$EXEC"
+          lipo "$APP/Contents/MacOS/$EXEC" -verify_arch arm64
           hdiutil verify "$(find dist-mac-review -maxdepth 1 -name '*.dmg' -print -quit)"
       - name: Upload Mac review DMG
         uses: actions/upload-artifact@v4
